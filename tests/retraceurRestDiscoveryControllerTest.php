@@ -4,9 +4,6 @@
  *
  * Needs the `data/discovery-themes/github-theme` fixture, a theme whose style.css has:
  * `GitHub Theme URI: https://github.com/owner/github-theme`.
- *
- * Some cases describe the recommended behavior and fail with the current controller:
- * they are flagged by a comment.
  */
 
 use PHPUnit\Framework\Attributes\DataProvider;
