@@ -493,4 +493,24 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 
 		$this->assertSame( 200 === $expected_status ? 400 : $expected_status, $response->get_status() );
 	}
+
+	public static function provide_discovery_routes(): array {
+		return array(
+			'repositories' => array( '/wp/v2/discover/repositories' ),
+			'repository'   => array( '/wp/v2/discover/repository' ),
+			'releases'     => array( '/wp/v2/discover/releases' ),
+			'changelog'    => array( '/wp/v2/discover/changelog' ),
+			'install'      => array( '/wp/v2/discover/install' ),
+		);
+	}
+
+	#[DataProvider( 'provide_discovery_routes' )]
+	public function test_routes_expose_their_schema( string $route ): void {
+		$response = $this->dispatch( 'OPTIONS', $route );
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayHasKey( 'schema', $data );
+		$this->assertNotEmpty( $data['schema']['properties'] );
+	}
 }
