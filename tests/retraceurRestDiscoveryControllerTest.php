@@ -416,6 +416,92 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 		$this->assertSame( '', $response->get_data()['type'] );
 	}
 
+	public function test_single_repository_exposes_the_dependencies_of_a_theme(): void {
+		$this->mock_single_repository(
+			'owner/child-theme',
+			array(
+				'type'     => 'theme',
+				'requires' => array(
+					'retraceur'    => '5.0.0',
+					'php'          => '8.3',
+					'dependencies' => array(
+						array(
+							'type'    => 'theme',
+							'repo'    => 'owner/parent-theme',
+							'version' => '^1.0.0',
+						),
+						array(
+							'type' => 'plugin',
+							'repo' => 'owner/some-plugin',
+						),
+						array(
+							'type' => 'plugin',
+							'repo' => '../not-a-repository',
+						),
+						'owner/not-an-object',
+					),
+				),
+			)
+		);
+
+		$response = $this->dispatch(
+			'GET',
+			'/wp/v2/discover/repository',
+			array(
+				'name' => 'owner/child-theme',
+				'type' => 'theme',
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				array(
+					'type'    => 'theme',
+					'repo'    => 'owner/parent-theme',
+					'version' => '^1.0.0',
+				),
+				array(
+					'type'    => 'plugin',
+					'repo'    => 'owner/some-plugin',
+					'version' => '*',
+				),
+			),
+			$response->get_data()['dependencies']
+		);
+	}
+
+	public function test_single_repository_ignores_a_theme_dependency_of_a_plugin(): void {
+		$this->mock_single_repository(
+			'owner/some-plugin',
+			array(
+				'type'     => 'plugin',
+				'requires' => array(
+					'retraceur'    => '5.0.0',
+					'php'          => '8.3',
+					'dependencies' => array(
+						array(
+							'type' => 'theme',
+							'repo' => 'owner/parent-theme',
+						),
+					),
+				),
+			)
+		);
+
+		$response = $this->dispatch(
+			'GET',
+			'/wp/v2/discover/repository',
+			array(
+				'name' => 'owner/some-plugin',
+				'type' => 'plugin',
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array(), $response->get_data()['dependencies'] );
+	}
+
 	public function test_single_repository_requires_a_valid_full_name(): void {
 		$this->mock_http( array() );
 
@@ -480,6 +566,24 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'retraceur_install_invalid_digest', $response->get_data()['code'] );
 		$this->assertSame( array(), $this->requested_urls, 'Nothing should be downloaded.' );
+	}
+
+	#[DataProvider( 'provide_repository_types' )]
+	public function test_install_refuses_a_package_which_does_not_match_the_digest( string $type ): void {
+		$this->mock_http( array( '/releases/download/' => array( 200, 'a tampered package' ) ) );
+
+		$response = $this->dispatch(
+			'POST',
+			'/wp/v2/discover/install',
+			$this->get_install_params( $type, array( 'digest' => 'sha256:' . hash( 'sha256', 'the expected package' ) ) )
+		);
+
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertSame( 'retraceur_install_digest_mismatch', $response->get_data()['code'] );
+		$this->assertSame(
+			array( 'https://github.com/owner/github-theme/releases/download/1.0.0/github-theme.zip' ),
+			$this->requested_urls
+		);
 	}
 
 	#[DataProvider( 'provide_install_capabilities' )]

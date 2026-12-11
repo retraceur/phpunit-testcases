@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"name": "owner/child-plugin-manifest",
+	"type": "plugin",
+	"requires": {
+		"retraceur": "5.0.0",
+		"php": "8.3",
+		"dependencies": [
+			{ "type": "theme", "repo": "owner/parent-theme" }
+		]
+	}
+}
