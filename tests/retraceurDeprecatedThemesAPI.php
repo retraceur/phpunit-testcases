@@ -3,11 +3,13 @@
  * Tests for the deprecated Themes API of wp-admin/includes/deprecated.php.
  */
 
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Retraceur\Tests\TestCase;
 
 #[Group( 'discovery' )]
+#[CoversFunction( 'themes_api' )]
 final class retraceurDeprecatedThemesAPI extends TestCase {
 
 	/**
@@ -71,9 +73,6 @@ final class retraceurDeprecatedThemesAPI extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::themes_api
-	 */
 	#[DataProvider( 'data_actions' )]
 	public function test_themes_api_is_deprecated_and_disabled( string $action ): void {
 		$result = themes_api( $action, array( 'slug' => 'github-theme' ) );
@@ -83,9 +82,6 @@ final class retraceurDeprecatedThemesAPI extends TestCase {
 		$this->assertSame( 'themes_api_disabled', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::themes_api
-	 */
 	public function test_themes_api_does_not_request_anything(): void {
 		$requests = 0;
 
@@ -103,18 +99,12 @@ final class retraceurDeprecatedThemesAPI extends TestCase {
 		$this->assertSame( 0, $requests );
 	}
 
-	/**
-	 * @covers ::themes_api
-	 */
 	public function test_themes_api_filters_are_not_reported_when_nothing_uses_them(): void {
 		themes_api( 'theme_information', array( 'slug' => 'github-theme' ) );
 
 		$this->assertSame( array(), $this->deprecated_hooks );
 	}
 
-	/**
-	 * @covers ::themes_api
-	 */
 	public function test_themes_api_can_still_be_overridden_by_a_deprecated_filter(): void {
 		$received = array();
 
@@ -139,9 +129,6 @@ final class retraceurDeprecatedThemesAPI extends TestCase {
 		$this->assertContains( 'themes_api', $this->deprecated_hooks );
 	}
 
-	/**
-	 * @covers ::themes_api
-	 */
 	public function test_themes_api_arguments_and_result_can_still_be_filtered_by_deprecated_filters(): void {
 		add_filter(
 			'themes_api_args',
@@ -181,9 +168,6 @@ final class retraceurDeprecatedThemesAPI extends TestCase {
 		$this->assertSame( array( 'themes_api', 'themes_api_args', 'themes_api_result' ), array_unique( $this->sorted( $this->deprecated_hooks ) ) );
 	}
 
-	/**
-	 * @covers ::themes_api
-	 */
 	public function test_themes_api_result_filter_gets_the_error_when_nothing_overrides_the_api(): void {
 		$received = null;
 
@@ -203,9 +187,6 @@ final class retraceurDeprecatedThemesAPI extends TestCase {
 		$this->assertSame( $received, $result );
 	}
 
-	/**
-	 * @covers ::install_themes_feature_list
-	 */
 	public function test_install_themes_feature_list_returns_the_theme_feature_list_without_themes_api(): void {
 		$feature_list = install_themes_feature_list();
 

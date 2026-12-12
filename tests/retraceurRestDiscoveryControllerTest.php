@@ -586,6 +586,77 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 		);
 	}
 
+	public static function provide_invalid_package_urls(): array {
+		$urls = array(
+			'another host'                  => 'https://example.org/owner/github-theme/releases/download/1.0.0/github-theme.zip',
+			'a look-alike host'             => 'https://github.com.example.org/owner/github-theme/releases/download/1.0.0/github-theme.zip',
+			'a subdomain'                   => 'https://objects.github.com/owner/github-theme/releases/download/1.0.0/github-theme.zip',
+			'an insecure scheme'            => 'http://github.com/owner/github-theme/releases/download/1.0.0/github-theme.zip',
+			'credentials'                   => 'https://user:pass@github.com/owner/github-theme/releases/download/1.0.0/github-theme.zip',
+			'a custom port'                 => 'https://github.com:8443/owner/github-theme/releases/download/1.0.0/github-theme.zip',
+			'another repository'            => 'https://github.com/owner/another-theme/releases/download/1.0.0/another-theme.zip',
+			'another owner'                 => 'https://github.com/another/github-theme/releases/download/1.0.0/github-theme.zip',
+			'a source archive'              => 'https://github.com/owner/github-theme/archive/refs/heads/main.zip',
+			'a path traversal'              => 'https://github.com/owner/github-theme/releases/download/../../../../another/theme/releases/download/1.0.0/theme.zip',
+			'an encoded path traversal'     => 'https://github.com/owner/github-theme/releases/download/%2e%2e/%2e%2e/%2e%2e/another/theme/archive/main.zip',
+			'a release without asset'       => 'https://github.com/owner/github-theme/releases/download/',
+		);
+
+		$data = array();
+
+		foreach ( array_keys( self::provide_repository_types() ) as $type ) {
+			foreach ( $urls as $label => $url ) {
+				$data[ "{$type}: {$label}" ] = array( $type, $url );
+			}
+		}
+
+		return $data;
+	}
+
+	#[DataProvider( 'provide_invalid_package_urls' )]
+	public function test_install_refuses_a_package_which_is_not_a_release_asset_of_the_repository( string $type, string $download_url ): void {
+		$this->mock_http( array() );
+
+		$response = $this->dispatch(
+			'POST',
+			'/wp/v2/discover/install',
+			$this->get_install_params(
+				$type,
+				array(
+					'download_url' => $download_url,
+					'digest'       => 'sha256:' . str_repeat( 'a', 64 ),
+				)
+			)
+		);
+
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertSame( 'retraceur_install_invalid_package_url', $response->get_data()['code'] );
+		$this->assertSame( array(), $this->requested_urls, 'Nothing should be downloaded.' );
+	}
+
+	#[DataProvider( 'provide_repository_types' )]
+	public function test_install_accepts_a_release_asset_of_the_repository_whatever_its_case( string $type ): void {
+		$this->mock_http( array( '/releases/download/' => array( 200, 'a tampered package' ) ) );
+
+		$download_url = 'https://github.com/Owner/GitHub-Theme/releases/download/1.0.0/github-theme.zip';
+		$response     = $this->dispatch(
+			'POST',
+			'/wp/v2/discover/install',
+			$this->get_install_params(
+				$type,
+				array(
+					'download_url' => $download_url,
+					'digest'       => 'sha256:' . hash( 'sha256', 'the expected package' ),
+				)
+			)
+		);
+
+		// The URL is accepted: the package is downloaded, then refused because of its digest.
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertSame( 'retraceur_install_digest_mismatch', $response->get_data()['code'] );
+		$this->assertSame( array( $download_url ), $this->requested_urls );
+	}
+
 	#[DataProvider( 'provide_install_capabilities' )]
 	public function test_install_permissions( string $type, array $capabilities, int $expected_status ): void {
 		$this->mock_http( array() );

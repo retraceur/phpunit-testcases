@@ -1,10 +1,21 @@
 <?php
+/**
+ * Tests for the Retraceur Discovery API.
+ */
+
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Retraceur\Tests\TestCase;
 
-/**
- * @group discovery
- */
+#[Group( 'discovery' )]
+#[CoversFunction( 'retraceur_discovery_request' )]
+#[CoversFunction( 'retraceur_discovery_api' )]
+#[CoversFunction( 'retraceur_discovery_resolve_full_name' )]
+#[CoversFunction( 'retraceur_discovery_get_installed_map' )]
+#[CoversFunction( 'retraceur_discovery_flush_installed_map' )]
+#[CoversFunction( 'retraceur_discovery_get_installed_items' )]
+#[CoversFunction( 'retraceur_get_themes_data' )]
 final class retraceurDiscoveryAPI extends TestCase {
 
 	protected $theme_root;
@@ -107,9 +118,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_returns_the_decoded_json_body() {
 		$this->mock_http_response( 200, wp_json_encode( array( 'full_name' => 'owner/repo' ) ) );
 
@@ -119,9 +127,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_returns_the_raw_body_when_asked() {
 		$this->mock_http_response( 200, '<p>Hello</p>' );
 
@@ -131,9 +136,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_returns_the_provider_error_message() {
 		$this->mock_http_response( 403, wp_json_encode( array( 'message' => 'API rate limit exceeded' ) ) );
 
@@ -144,9 +146,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 403, $result->get_error_data()['status'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_returns_the_provider_error_message_in_raw_mode() {
 		$this->mock_http_response( 403, wp_json_encode( array( 'message' => 'API rate limit exceeded' ) ) );
 
@@ -156,9 +155,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 'API rate limit exceeded', $result->get_error_message() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_falls_back_to_a_generic_message_when_the_error_is_not_json() {
 		$this->mock_http_response( 502, '<html>Bad gateway</html>' );
 
@@ -169,9 +165,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 502, $result->get_error_data()['status'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_uses_the_provider_url_filter() {
 		$request = null;
 
@@ -189,9 +182,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertStringContainsString( 'git.example.org/api/v1/repos/owner/repo', $request['url'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_merges_the_custom_headers() {
 		$request = null;
 
@@ -208,9 +198,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertArrayHasKey( 'User-Agent', $request['args']['headers'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_request
-	 */
 	public function test_request_sends_the_token() {
 		if ( defined( 'RETRACEUR_GHT' ) && RETRACEUR_GHT ) {
 			$this->markTestSkipped( 'The RETRACEUR_GHT constant is defined.' );
@@ -234,11 +221,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 *
-	 * @param string $action The Discovery API action.
-	 */
 	#[DataProvider('data_repository_actions')]
 	public function test_api_sets_a_default_per_page( $action ) {
 		$args = null;
@@ -264,9 +246,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 10, $args['per_page'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_keeps_a_custom_per_page() {
 		$args = null;
 
@@ -290,9 +269,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 25, $args['per_page'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_marks_a_short_circuited_result_as_external() {
 		add_filter(
 			'retraceur_discovery_api',
@@ -306,9 +282,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertTrue( $result['external'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_builds_the_search_query() {
 		$request = null;
 
@@ -330,9 +303,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 'desc', $query['order'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_only_uses_the_topic_without_search_terms() {
 		$request = null;
 
@@ -346,9 +316,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertArrayNotHasKey( 'search', $query );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_ignores_an_invalid_sort() {
 		$request = null;
 
@@ -368,9 +335,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertArrayNotHasKey( 'order', $query );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_caches_the_search_results() {
 		$request = null;
 
@@ -382,9 +346,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 1, $request['count'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_does_not_cache_a_failed_search() {
 		$request = null;
 
@@ -398,9 +359,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 2, $request['count'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_repository_requires_a_repository() {
 		$result = retraceur_discovery_api( 'retraceur-repository' );
 
@@ -408,9 +366,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 'retraceur_discovery_missing_repository', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_repository_returns_the_repository_its_manifest_and_its_release() {
 		$this->mock_http_routes(
 			array(
@@ -430,9 +385,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( '1.0.0', $result['release']['tag_name'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_changelog_requires_a_repository() {
 		$result = retraceur_discovery_api( 'retraceur-changelog' );
 
@@ -441,9 +393,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 400, $result->get_error_data()['status'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_changelog_is_an_error_when_the_repository_has_none() {
 		$this->mock_http_response( 404, wp_json_encode( array( 'message' => 'Not Found' ) ) );
 
@@ -454,9 +403,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 404, $result->get_error_data()['status'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_api
-	 */
 	public function test_api_changelog_removes_the_title_and_the_links() {
 		$this->mock_http_response(
 			200,
@@ -531,7 +477,7 @@ final class retraceurDiscoveryAPI extends TestCase {
 	}
 
 	/**
-	 * @covers ::retraceur_discovery_resolve_full_name
+	 * Resolve full name test.
 	 *
 	 * @param array  $headers  Plugin headers.
 	 * @param string $expected Expected full name.
@@ -541,9 +487,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( $expected, retraceur_discovery_resolve_full_name( $headers ) );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_map
-	 */
 	public function test_installed_map_is_an_empty_array_when_nothing_resolves() {
 		$map = retraceur_discovery_get_installed_map(
 			array(
@@ -555,9 +498,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( array(), $map );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_map
-	 */
 	public function test_installed_map_keys_are_lowercase_full_names() {
 		$map = retraceur_discovery_get_installed_map(
 			array(
@@ -569,9 +509,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( array( 'owner/my-plugin' => 'my-plugin/my-plugin.php' ), $map );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_map
-	 */
 	public function test_installed_map_is_cached() {
 		$items = array(
 			'one/one.php' => array( 'GitHubPluginURI' => 'https://github.com/owner/one' ),
@@ -589,9 +526,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( array( 'owner/one' => 'one/one.php' ), $second );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_map
-	 */
 	public function test_installed_map_caches_an_empty_map() {
 		retraceur_discovery_get_installed_map( array(), 'plugins' );
 
@@ -605,9 +539,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( array(), $second );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_map
-	 */
 	public function test_installed_maps_of_different_item_types_do_not_overwrite_each_other() {
 		$plugins = array(
 			'one/one.php' => array( 'GitHubPluginURI' => 'https://github.com/owner/one' ),
@@ -630,9 +561,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_flush_installed_map
-	 */
 	public function test_flush_installed_map_deletes_the_cached_maps() {
 		retraceur_discovery_get_installed_map(
 			array(
@@ -653,17 +581,10 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( array( 'owner/two' => 'two/two.php' ), $map );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_flush_installed_map
-	 */
 	public function test_flush_installed_map_is_hooked_to_the_upgrader() {
 		$this->assertNotFalse( has_action( 'upgrader_process_complete', 'retraceur_discovery_flush_installed_map' ) );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_items
-	 * @covers ::retraceur_get_themes_data
-	 */
 	public function test_installed_items_of_themes_expose_the_github_headers() {
 		$items = retraceur_get_themes_data();
 
@@ -672,10 +593,6 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( 'https://github.com/owner/plain-theme', $items['plain-theme']['ThemeURI'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_installed_map
-	 * @covers ::retraceur_get_themes_data
-	 */
 	public function test_installed_map_of_themes() {
 		$map = retraceur_discovery_get_installed_map( retraceur_get_themes_data(), 'themes' );
 

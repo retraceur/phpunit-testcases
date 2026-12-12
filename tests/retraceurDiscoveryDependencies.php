@@ -6,11 +6,19 @@
  * `retraceur/manifest.json` file declaring their parent theme.
  */
 
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Retraceur\Tests\TestCase;
 
 #[Group( 'discovery' )]
+#[CoversFunction( 'retraceur_discovery_is_valid_full_name' )]
+#[CoversFunction( 'retraceur_discovery_sanitize_dependencies' )]
+#[CoversFunction( 'retraceur_discovery_version_satisfies' )]
+#[CoversFunction( 'retraceur_discovery_get_release_asset' )]
+#[CoversFunction( 'retraceur_discovery_resolve_package' )]
+#[CoversFunction( 'retraceur_discovery_download_package' )]
+#[CoversFunction( 'retraceur_discovery_get_parent_theme_dependency' )]
 final class retraceurDiscoveryDependencies extends TestCase {
 
 	/**
@@ -143,9 +151,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_is_valid_full_name
-	 */
 	#[DataProvider( 'data_full_names_validity' )]
 	public function test_is_valid_full_name( $full_name, bool $expected ): void {
 		$this->assertSame( $expected, retraceur_discovery_is_valid_full_name( $full_name ) );
@@ -155,18 +160,12 @@ final class retraceurDiscoveryDependencies extends TestCase {
 	 * Dependencies.
 	 */
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	public function test_sanitize_dependencies_needs_an_array(): void {
 		$this->assertSame( array(), retraceur_discovery_sanitize_dependencies( 'owner/repo', 'plugin' ) );
 		$this->assertSame( array(), retraceur_discovery_sanitize_dependencies( null, 'plugin' ) );
 		$this->assertSame( array(), retraceur_discovery_sanitize_dependencies( array(), 'plugin' ) );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	public function test_sanitize_dependencies_returns_the_type_the_repository_and_the_version(): void {
 		$this->assertSame(
 			array(
@@ -198,9 +197,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	public function test_sanitize_dependencies_defaults_an_empty_version_to_any_version(): void {
 		$dependencies = retraceur_discovery_sanitize_dependencies(
 			array(
@@ -216,9 +212,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( '*', $dependencies[0]['version'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	public function test_sanitize_dependencies_sanitizes_the_values(): void {
 		$dependencies = retraceur_discovery_sanitize_dependencies(
 			array(
@@ -260,9 +253,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	#[DataProvider( 'data_invalid_dependencies' )]
 	public function test_sanitize_dependencies_ignores_the_invalid_entries( $invalid ): void {
 		$valid = array(
@@ -285,9 +275,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	#[DataProvider( 'data_manifest_types' )]
 	public function test_sanitize_dependencies_only_accepts_a_parent_theme_for_a_theme( string $manifest_type, int $expected_count ): void {
 		$dependencies = retraceur_discovery_sanitize_dependencies(
@@ -303,9 +290,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertCount( $expected_count, $dependencies );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_sanitize_dependencies
-	 */
 	public function test_sanitize_dependencies_only_keeps_the_first_parent_theme(): void {
 		$dependencies = retraceur_discovery_sanitize_dependencies(
 			array(
@@ -368,9 +352,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_version_satisfies
-	 */
 	#[DataProvider( 'data_version_constraints' )]
 	public function test_version_satisfies( string $version, string $constraint, bool $expected ): void {
 		$this->assertSame( $expected, retraceur_discovery_version_satisfies( $version, $constraint ) );
@@ -380,9 +361,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 	 * Release assets.
 	 */
 
-	/**
-	 * @covers ::retraceur_discovery_get_release_asset
-	 */
 	public function test_get_release_asset_returns_the_package_named_after_the_repository(): void {
 		$release = array(
 			'assets' => array(
@@ -418,9 +396,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_release_asset
-	 */
 	#[DataProvider( 'data_releases_without_a_package' )]
 	public function test_get_release_asset_is_empty_without_a_matching_asset( $release ): void {
 		$this->assertSame(
@@ -432,9 +407,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_release_asset
-	 */
 	public function test_get_release_asset_has_an_empty_digest_when_the_asset_has_none(): void {
 		$release = array(
 			'assets' => array(
@@ -452,9 +424,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 	 * Package resolution.
 	 */
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_returns_the_package_of_the_latest_release(): void {
 		$this->mock_repository( 'owner/parent-theme', array( 'type' => 'theme' ) );
 
@@ -470,18 +439,12 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( 'theme', $package->manifest['type'] );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_does_not_check_the_type_by_default(): void {
 		$this->mock_repository( 'owner/some-plugin', array( 'type' => 'plugin' ) );
 
 		$this->assertIsObject( retraceur_discovery_resolve_package( 'owner/some-plugin' ) );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_refuses_an_invalid_repository_name_without_any_request(): void {
 		$this->mock_http( array() );
 
@@ -492,9 +455,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( array(), $this->requested_urls );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_refuses_a_repository_of_another_type(): void {
 		$this->mock_repository( 'owner/some-plugin', array( 'type' => 'plugin' ) );
 
@@ -504,9 +464,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( 'retraceur_discovery_type_mismatch', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_refuses_a_repository_without_manifest(): void {
 		$this->mock_http(
 			array(
@@ -521,9 +478,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( 'retraceur_discovery_type_mismatch', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_needs_a_release(): void {
 		$this->mock_http(
 			array(
@@ -539,9 +493,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( 'retraceur_discovery_no_release', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_needs_a_package(): void {
 		$this->mock_repository(
 			'owner/repo',
@@ -555,9 +506,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( 'retraceur_discovery_no_package', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_refuses_a_package_without_digest(): void {
 		$this->mock_repository(
 			'owner/repo',
@@ -574,9 +522,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( 'retraceur_discovery_no_package', $result->get_error_code() );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_resolve_package
-	 */
 	public function test_resolve_package_returns_the_provider_error(): void {
 		$this->mock_http( array() );
 
@@ -589,9 +534,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 	 * Package download.
 	 */
 
-	/**
-	 * @covers ::retraceur_discovery_download_package
-	 */
 	public function test_download_package_needs_a_digest(): void {
 		$this->mock_http( array() );
 
@@ -603,9 +545,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( array(), $this->requested_urls, 'Nothing should be downloaded.' );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_download_package
-	 */
 	public function test_download_package_refuses_an_invalid_digest_format(): void {
 		$this->mock_http( array() );
 
@@ -617,9 +556,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertSame( array(), $this->requested_urls, 'Nothing should be downloaded.' );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_download_package
-	 */
 	public function test_download_package_returns_the_checked_file(): void {
 		$url = 'https://github.com/owner/repo/releases/download/1.0.0/repo.zip';
 
@@ -635,9 +571,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		wp_delete_file( $file );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_download_package
-	 */
 	public function test_download_package_deletes_a_file_which_does_not_match_the_digest(): void {
 		$streamed_file = null;
 
@@ -655,9 +588,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		$this->assertFileDoesNotExist( $streamed_file );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_download_package
-	 */
 	public function test_download_package_returns_the_download_error(): void {
 		$this->mock_http( array() );
 
@@ -678,9 +608,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		return new WP_Theme( $stylesheet, DIR_TESTDATA . '/discovery-child-themes' );
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_parent_theme_dependency
-	 */
 	public function test_parent_theme_dependency_is_read_from_the_manifest_of_the_theme(): void {
 		$this->assertSame(
 			array(
@@ -692,9 +619,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_parent_theme_dependency
-	 */
 	public function test_parent_theme_dependency_is_read_without_any_request(): void {
 		$this->mock_http( array() );
 
@@ -711,9 +635,6 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ::retraceur_discovery_get_parent_theme_dependency
-	 */
 	#[DataProvider( 'data_themes_without_a_parent_dependency' )]
 	public function test_parent_theme_dependency_is_null_when_the_theme_does_not_declare_one( string $stylesheet ): void {
 		$this->assertNull( retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( $stylesheet ) ) );
