@@ -72,16 +72,24 @@ final class retraceurThemeUpdates extends TestCase {
 	 *
 	 * @param string   $owner_repo The GitHub full name of the repository.
 	 * @param string[] $tags       The release tags, newest first.
+	 * @param string[] $notes      Optional. The HTML release notes, keyed by tag.
 	 */
-	private function get_atom( string $owner_repo, array $tags ): string {
+	private function get_atom( string $owner_repo, array $tags, array $notes = array() ): string {
 		$entries = '';
 
 		foreach ( $tags as $index => $tag ) {
+			$content = '';
+
+			if ( isset( $notes[ $tag ] ) ) {
+				$content = '<content type="html">' . htmlspecialchars( $notes[ $tag ], ENT_XML1 ) . '</content>';
+			}
+
 			$entries .= sprintf(
-				'<entry><id>tag:github.com,2008:Repository/123/%1$s</id><updated>2026-12-%2$02dT10:00:00Z</updated><link rel="alternate" type="text/html" href="https://github.com/%3$s/releases/tag/%1$s"/><title>%1$s</title></entry>',
+				'<entry><id>tag:github.com,2008:Repository/123/%1$s</id><updated>2026-12-%2$02dT10:00:00Z</updated><link rel="alternate" type="text/html" href="https://github.com/%3$s/releases/tag/%1$s"/><title>%1$s</title>%4$s</entry>',
 				$tag,
 				20 - $index,
-				$owner_repo
+				$owner_repo,
+				$content
 			);
 		}
 
@@ -136,10 +144,11 @@ final class retraceurThemeUpdates extends TestCase {
 	 *
 	 * @param string   $owner_repo The GitHub full name of the repository.
 	 * @param string[] $tags       The release tags, newest first.
+	 * @param string[] $notes      Optional. The HTML release notes, keyed by tag.
 	 * @return array The route to use with `mock_http()`.
 	 */
-	private function get_feed_route( string $owner_repo, array $tags ): array {
-		return array( "github.com/{$owner_repo}/releases.atom" => array( 200, $this->get_atom( $owner_repo, $tags ) ) );
+	private function get_feed_route( string $owner_repo, array $tags, array $notes = array() ): array {
+		return array( "github.com/{$owner_repo}/releases.atom" => array( 200, $this->get_atom( $owner_repo, $tags, $notes ) ) );
 	}
 
 	private function count_requests( string $url_part ): int {
@@ -164,6 +173,15 @@ final class retraceurThemeUpdates extends TestCase {
 		$this->assertSame( 'v1.2.0', $release['tag'] );
 		$this->assertSame( '1.2.0', $release['version'] );
 		$this->assertStringEndsWith( '/owner/github-theme/releases/tag/v1.2.0', $release['url'] );
+		$this->assertSame( '', $release['description'] );
+	}
+
+	public function test_latest_stable_release_provides_the_release_note() {
+		$this->mock_http( $this->get_feed_route( 'owner/github-theme', array( 'v1.2.0' ), array( 'v1.2.0' => '<p>Tested up to Retraceur: 5.0.0</p>' ) ) );
+
+		$release = retraceur_get_latest_stable_release( 'owner/github-theme' );
+
+		$this->assertStringContainsString( 'Tested up to Retraceur: 5.0.0', $release['description'] );
 	}
 
 	public function test_latest_stable_release_is_false_when_there_are_only_pre_releases() {
@@ -207,9 +225,34 @@ final class retraceurThemeUpdates extends TestCase {
 				'requires_php' => '8.1',
 				'requires_r'   => '5.0.0',
 				'requires'     => '7.0',
+				'tested'       => '',
 			),
 			$update
 		);
+	}
+
+	public function test_repository_update_of_a_theme_has_the_version_tested_by_its_author() {
+		$this->mock_http( $this->get_feed_route( 'owner/github-theme', array( 'v1.2.0' ), array( 'v1.2.0' => '<p><strong>Tested up to Retraceur:</strong> 5.0.0</p>' ) ) );
+
+		$update = retraceur_get_repository_update( 'owner/github-theme', 'theme', 'github-theme' );
+
+		$this->assertSame( '5.0.0', $update['tested'] );
+	}
+
+	public function test_repository_update_of_a_plugin_has_the_version_tested_by_its_author() {
+		$this->mock_http( $this->get_feed_route( 'owner/my-plugin', array( '1.2.0' ), array( '1.2.0' => "<p>Fixes.<br>\nTested up to Retraceur: 5.0.0</p>" ) ) );
+
+		$update = retraceur_get_repository_update( 'owner/my-plugin', 'plugin', 'my-plugin/my-plugin.php' );
+
+		$this->assertSame( '5.0.0', $update['tested'] );
+	}
+
+	public function test_repository_update_ignores_an_invalid_tested_version() {
+		$this->mock_http( $this->get_feed_route( 'owner/github-theme', array( 'v1.2.0' ), array( 'v1.2.0' => '<p>Tested up to Retraceur: the latest</p>' ) ) );
+
+		$update = retraceur_get_repository_update( 'owner/github-theme', 'theme', 'github-theme' );
+
+		$this->assertSame( '', $update['tested'] );
 	}
 
 	public function test_repository_update_of_a_plugin_uses_the_directory_as_slug() {
@@ -254,6 +297,17 @@ final class retraceurThemeUpdates extends TestCase {
 		$this->assertSame( '1.2.0', $update['new_version'] );
 		$this->assertSame( 'https://github.com/owner/github-theme/releases/download/v1.2.0/github-theme.zip', $update['package'] );
 		$this->assertSame( 'https://github.com/owner/github-theme/releases/tag/v1.2.0', $update['url'] );
+	}
+
+	public function test_update_themes_keeps_the_version_tested_by_the_author() {
+		$this->mock_http( $this->get_feed_route( 'owner/github-theme', array( 'v1.2.0' ), array( 'v1.2.0' => '<p>Tested up to Retraceur: 5.0.0</p>' ) ) );
+
+		wp_update_themes();
+
+		$transient = get_site_transient( 'update_themes' );
+
+		$this->assertSame( '5.0.0', $transient->response['github-theme']['tested'] );
+		$this->assertSame( '5.0.0', get_theme_updates()['github-theme']->update['tested'] );
 	}
 
 	public function test_update_themes_resolves_the_repository_from_the_theme_uri_header() {
