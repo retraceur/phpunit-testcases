@@ -442,15 +442,21 @@ final class retraceurThemeUpgrader extends TestCase {
 		// The child theme requires ^1.0.0.
 		$this->mock_parent_theme_repository( array( 'tag' => '2.0.0' ) );
 
-		$skin     = $this->get_skin_with_api();
-		$upgrader = $this->get_upgrader( $skin );
+		$skin          = $this->get_skin_with_api();
+		$upgrader      = $this->get_upgrader( $skin );
+		$error_message = sprintf(
+			/* translators: 1: Repository full name, 2: Latest release version, 3: Required version constraint. */
+			__( 'The latest release of %1$s is %2$s, which does not satisfy the version %3$s required by the child theme.' ),
+			'owner/parent-theme',
+			'2.0.0',
+			'^1.0.0'
+		);
 
 		$this->assertTrue( $upgrader->check_parent_theme_filter( true, array(), array() ) );
 
 		$this->assertSame( array( 'parent_theme_search' ), $skin->log[0] );
 		$this->assertSame( array( 'parent_theme_not_found', 'parent-theme' ), $skin->log[1] );
-		$this->assertStringContainsString( 'does not satisfy', $skin->log[2][0] );
-		$this->assertStringContainsString( '^1.0.0', $skin->log[2][0] );
+		$this->assertSame( $error_message, $skin->log[2][0] );
 		$this->assertSame( array(), $upgrader->run_calls );
 		$this->assertFalse( $this->was_package_downloaded() );
 		$this->assert_activation_is_hidden();
