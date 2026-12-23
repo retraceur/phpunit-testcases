@@ -171,7 +171,7 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 		);
 	}
 
-	private function mock_single_repository( string $full_name, array $manifest ): void {
+	private function mock_single_repository( string $full_name, array $manifest, string $note = 'Notes' ): void {
 		$slug = explode( '/', $full_name )[1];
 
 		$this->mock_http(
@@ -185,7 +185,7 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 					array(
 						'name'     => '1.0.0',
 						'tag_name' => '1.0.0',
-						'body'     => 'Notes',
+						'body'     => $note,
 						'html_url' => "https://github.com/{$full_name}/releases/tag/1.0.0",
 						'assets'   => array(
 							array(
@@ -355,6 +355,70 @@ final class retraceurRestDiscoveryControllerTest extends TestCase {
 			$data['download_url']
 		);
 		$this->assertSame( 'sha256:' . str_repeat( 'a', 64 ), $data['digest'] );
+	}
+
+	public function test_single_repository_exposes_the_version_tested_by_the_author(): void {
+		$this->mock_single_repository(
+			self::INSTALLED_THEME,
+			array( 'type' => 'theme' ),
+			"## 1.0.0\n\nBug fixes.\n\n**Tested up to Retraceur:** 5.0.0\n"
+		);
+
+		$data = $this->dispatch(
+			'GET',
+			'/wp/v2/discover/repository',
+			array(
+				'name' => self::INSTALLED_THEME,
+				'type' => 'theme',
+			)
+		)->get_data();
+
+		$this->assertSame( '5.0.0', $data['tested_retraceur'] );
+	}
+
+	public static function provide_notes_without_a_tested_version(): array {
+		return array(
+			'no declaration'    => array( 'Notes' ),
+			'not a version'     => array( 'Tested up to Retraceur: the latest' ),
+			'inside a sentence' => array( 'Not Tested up to Retraceur: 5.0.0' ),
+		);
+	}
+
+	#[DataProvider( 'provide_notes_without_a_tested_version' )]
+	public function test_single_repository_has_no_tested_version_unless_declared( string $note ): void {
+		$this->mock_single_repository( self::INSTALLED_THEME, array( 'type' => 'theme' ), $note );
+
+		$data = $this->dispatch(
+			'GET',
+			'/wp/v2/discover/repository',
+			array(
+				'name' => self::INSTALLED_THEME,
+				'type' => 'theme',
+			)
+		)->get_data();
+
+		$this->assertArrayHasKey( 'tested_retraceur', $data );
+		$this->assertSame( '', $data['tested_retraceur'] );
+	}
+
+	public function test_single_repository_note_stays_a_plain_text(): void {
+		$this->mock_single_repository(
+			self::INSTALLED_THEME,
+			array( 'type' => 'theme' ),
+			'<b>Tested up to Retraceur: 5.0.0</b>'
+		);
+
+		$data = $this->dispatch(
+			'GET',
+			'/wp/v2/discover/repository',
+			array(
+				'name' => self::INSTALLED_THEME,
+				'type' => 'theme',
+			)
+		)->get_data();
+
+		$this->assertSame( '5.0.0', $data['tested_retraceur'] );
+		$this->assertSame( 'Tested up to Retraceur: 5.0.0', $data['note'] );
 	}
 
 	public function test_single_repository_uses_the_manifest_type_for_the_installed_state(): void {

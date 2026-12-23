@@ -51,6 +51,16 @@ final class retraceurReleaseTested extends TestCase {
 			'header inside a sentence'   => array( '<p>Not Tested up to Retraceur: 5.0.0</p>', '' ),
 			'header without a version'   => array( '<p>Tested up to Retraceur:</p>', '' ),
 			'tags are not part of it'    => array( '<p>Tested up to Retraceur: <script>alert(1)</script>5.0.0</p>', '5.0.0' ),
+			'without Retraceur'          => array( '<p>Tested up to: 5.0.0</p>', '' ),
+			'markdown bold'              => array( '**Tested up to Retraceur:** 5.0.0', '5.0.0' ),
+			'markdown bullet'            => array( '- Tested up to Retraceur: 5.0.0', '5.0.0' ),
+			'markdown star'              => array( '* Tested up to Retraceur: 5.0.0', '5.0.0' ),
+			'markdown quote'             => array( '> Tested up to Retraceur: 5.0.0', '5.0.0' ),
+			'inline code'                => array( '`Tested up to Retraceur: 5.0.0`', '5.0.0' ),
+			'underscores'                => array( '__Tested up to Retraceur__: 5.0.0', '5.0.0' ),
+			'markdown CRLF'              => array( "## 5.0.0\r\n\r\nFixes.\r\n\r\nTested up to Retraceur: 5.0.0-beta1\r\n", '5.0.0-beta1' ),
+			'markdown no value'          => array( 'Tested up to Retraceur: **latest**', '' ),
+			'sentence in markdown'       => array( 'See Tested up to Retraceur: 5.0.0', '' ),
 		);
 	}
 
