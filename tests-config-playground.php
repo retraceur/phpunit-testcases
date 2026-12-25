@@ -28,3 +28,4 @@ foreach ( array( 'AUTH_KEY', 'SECURE_AUTH_KEY', 'LOGGED_IN_KEY', 'NONCE_KEY', 'A
 }
 
 define( 'WP_DEBUG', true );
+define( 'WPLANG', 'en_US' );

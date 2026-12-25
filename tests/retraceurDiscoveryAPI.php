@@ -161,7 +161,7 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$result = retraceur_discovery_request( '/repos/owner/repo' );
 
 		$this->assertTrue( is_wp_error( $result ) );
-		$this->assertSame( __( 'An error occurred. Please try again later.' ), $result->get_error_message() );
+		$this->assertSame( 'An error occurred. Please try again later.', $result->get_error_message() );
 		$this->assertSame( 502, $result->get_error_data()['status'] );
 	}
 
