@@ -150,8 +150,8 @@ final class retraceurReleaseTested extends TestCase {
 		$messages = retraceur_get_tested_messages( array( 'tested' => '5.0.0' ), array( '5.0.0', '4.7.0' ) );
 
 		$this->assertSame(
-			'<br />' . sprintf( __( 'Compatibility with Retraceur %s: Yes (according to its author)' ), '5.0.0' ) .
-			'<br />' . sprintf( __( 'Compatibility with Retraceur %s: Yes (according to its author)' ), '4.7.0' ),
+			'<br />Compatibility with Retraceur 5.0.0: Yes (according to its author)' .
+			'<br />Compatibility with Retraceur 4.7.0: Yes (according to its author)',
 			$messages
 		);
 	}
@@ -159,12 +159,12 @@ final class retraceurReleaseTested extends TestCase {
 	public function test_tested_messages_for_a_version_the_author_did_not_test() {
 		$messages = retraceur_get_tested_messages( array( 'tested' => '5.0.0' ), array( '5.0.0', '5.1.0' ) );
 
-		$this->assertStringContainsString( sprintf( __( 'Compatibility with Retraceur %s: Yes (according to its author)' ), '5.0.0' ), $messages );
-		$this->assertStringContainsString( sprintf( __( 'Compatibility with Retraceur %s: Not tested' ), '5.1.0' ), $messages );
+		$this->assertStringContainsString( 'Compatibility with Retraceur 5.0.0: Yes (according to its author)', $messages );
+		$this->assertStringContainsString( 'Compatibility with Retraceur 5.1.0: Not tested', $messages );
 	}
 
 	public function test_tested_messages_without_information() {
-		$expected = '<br />' . sprintf( __( 'Compatibility with Retraceur %s: No information provided' ), '5.0.0' );
+		$expected = '<br />Compatibility with Retraceur 5.0.0: No information provided';
 
 		// Missing, empty (as built by the Update API) or null.
 		$this->assertSame( $expected, retraceur_get_tested_messages( array(), array( '5.0.0' ) ) );
@@ -176,12 +176,12 @@ final class retraceurReleaseTested extends TestCase {
 		// Plugins updates are objects in the `update_plugins` site transient.
 		$messages = retraceur_get_tested_messages( (object) array( 'tested' => '5.0.0' ), array( '5.0.0' ) );
 
-		$this->assertStringContainsString( sprintf( __( 'Compatibility with Retraceur %s: Yes (according to its author)' ), '5.0.0' ), $messages );
+		$this->assertStringContainsString( 'Compatibility with Retraceur 5.0.0: Yes (according to its author)', $messages );
 	}
 
 	public function test_tested_messages_compares_versions_as_versions() {
-		$this->assertStringContainsString( sprintf( __( 'Compatibility with Retraceur %s: Not tested' ), '5.10.0' ), retraceur_get_tested_messages( array( 'tested' => '5.0.0' ), array( '5.10.0' ) ) );
-		$this->assertStringContainsString( sprintf( __( 'Compatibility with Retraceur %s: Yes (according to its author)' ), '5.9.0' ), retraceur_get_tested_messages( array( 'tested' => '5.10.0' ), array( '5.9.0' ) ) );
+		$this->assertStringContainsString( 'Compatibility with Retraceur 5.10.0: Not tested', retraceur_get_tested_messages( array( 'tested' => '5.0.0' ), array( '5.10.0' ) ) );
+		$this->assertStringContainsString( 'Compatibility with Retraceur 5.9.0: Yes (according to its author)', retraceur_get_tested_messages( array( 'tested' => '5.10.0' ), array( '5.9.0' ) ) );
 	}
 
 	public function test_tested_messages_without_version_is_empty() {

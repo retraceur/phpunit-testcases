@@ -45,7 +45,7 @@ final class retraceurUpdateCompatibility extends TestCase {
 		$this->assertFalse( $compatibility['compatible'] );
 		$this->assertTrue( $compatibility['is_compatible'] );
 		$this->assertFalse( $compatibility['compatible_php'] );
-		$this->assertStringContainsString( __( 'This update does not work with your version of PHP.' ), $compatibility['message'] );
+		$this->assertStringContainsString( 'This update does not work with your version of PHP.', $compatibility['message'] );
 	}
 
 	public function test_update_requiring_a_newer_retraceur_is_not_compatible() {
@@ -54,7 +54,7 @@ final class retraceurUpdateCompatibility extends TestCase {
 		$this->assertFalse( $compatibility['compatible'] );
 		$this->assertFalse( $compatibility['is_compatible'] );
 		$this->assertTrue( $compatibility['compatible_php'] );
-		$this->assertStringContainsString( __( 'This update does not work with your version of Retraceur.' ), $compatibility['message'] );
+		$this->assertStringContainsString( 'This update does not work with your version of Retraceur.', $compatibility['message'] );
 	}
 
 	public function test_update_requiring_a_newer_wp_is_not_compatible() {
@@ -73,7 +73,7 @@ final class retraceurUpdateCompatibility extends TestCase {
 		);
 
 		$this->assertFalse( $compatibility['compatible'] );
-		$this->assertStringContainsString( __( 'This update does not work with your versions of Retraceur and PHP.' ), $compatibility['message'] );
+		$this->assertStringContainsString( 'This update does not work with your versions of Retraceur and PHP.', $compatibility['message'] );
 	}
 
 	public function test_update_can_be_an_object() {

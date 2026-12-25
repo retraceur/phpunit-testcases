@@ -444,13 +444,7 @@ final class retraceurThemeUpgrader extends TestCase {
 
 		$skin          = $this->get_skin_with_api();
 		$upgrader      = $this->get_upgrader( $skin );
-		$error_message = sprintf(
-			/* translators: 1: Repository full name, 2: Latest release version, 3: Required version constraint. */
-			__( 'The latest release of %1$s is %2$s, which does not satisfy the version %3$s required by the child theme.' ),
-			'owner/parent-theme',
-			'2.0.0',
-			'^1.0.0'
-		);
+		$error_message = 'The latest release of owner/parent-theme is 2.0.0, which does not satisfy the version ^1.0.0 required by the child theme.';
 
 		$this->assertTrue( $upgrader->check_parent_theme_filter( true, array(), array() ) );
 
