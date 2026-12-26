@@ -5,9 +5,15 @@
  * Needs the `data/discovery-themes` fixtures:
  * - `github-theme`: a block theme (it has a `templates/index.html` file).
  * - `plain-theme`: a classic theme (it has an `index.php` file).
+ *
+ * And the `data/child-themes` fixtures:
+ * - `block-child`: a child of `github-theme`, without templates.
+ * - `orphan-child`: its parent theme is missing, without templates.
+ * - `orphan-child-templates`: its parent theme is missing, with a `templates/index.html` file.
  */
 
 use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Retraceur\Tests\TestCase;
 
@@ -26,7 +32,10 @@ final class retraceurThemeActivation extends TestCase {
 		$this->original_theme_directories = $GLOBALS['wp_theme_directories'] ?? array( WP_CONTENT_DIR . '/themes' );
 		$GLOBALS['wp_theme_directories']  = array_merge(
 			$this->original_theme_directories,
-			array( dirname( __DIR__ ) . '/data/discovery-themes' )
+			array(
+				dirname( __DIR__ ) . '/data/discovery-themes',
+				dirname( __DIR__ ) . '/data/child-themes',
+			)
 		);
 
 		wp_clean_themes_cache();
@@ -52,6 +61,26 @@ final class retraceurThemeActivation extends TestCase {
 		$this->assertTrue( is_wp_error( $result ) );
 		$this->assertSame( 'retraceur_classic_theme', $result->get_error_code() );
 		$this->assertStringContainsString( 'Plain Theme', $result->get_error_message() );
+	}
+
+	public function test_a_child_of_a_block_theme_can_be_activated_without_templates(): void {
+		$this->assertTrue( retraceur_theme_can_be_activated( wp_get_theme( 'block-child' ) ) );
+	}
+
+	public static function orphan_child_themes(): array {
+		return array(
+			'without templates' => array( 'orphan-child' ),
+			'with templates'    => array( 'orphan-child-templates' ),
+		);
+	}
+
+	#[DataProvider( 'orphan_child_themes' )]
+	public function test_a_child_theme_without_its_parent_cannot_be_activated( string $stylesheet ): void {
+		$result = retraceur_theme_can_be_activated( wp_get_theme( $stylesheet ) );
+
+		$this->assertTrue( is_wp_error( $result ) );
+		$this->assertSame( 'retraceur_theme_no_parent', $result->get_error_code() );
+		$this->assertStringContainsString( 'missing-parent', $result->get_error_message() );
 	}
 
 	public function test_a_missing_theme_cannot_be_activated(): void {
