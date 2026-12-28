@@ -3,7 +3,7 @@
  * Tests for the dependencies and the package helpers of wp-admin/includes/discovery.php.
  *
  * Needs the `data/discovery-child-themes` fixtures: child themes, with or without a
- * `retraceur/manifest.json` file declaring their parent theme.
+ * `GitHub Theme URI` header.
  */
 
 use PHPUnit\Framework\Attributes\CoversFunction;
@@ -27,6 +27,15 @@ final class retraceurDiscoveryDependencies extends TestCase {
 	 * @var string[]
 	 */
 	private array $requested_urls = array();
+
+	/**
+	 * The `requires.dependencies` of the child theme manifest.
+	 */
+	private const PARENT_DEPENDENCY = array(
+		'type'    => 'theme',
+		'repo'    => 'owner/parent-theme',
+		'version' => '^1.0.0',
+	);
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
@@ -608,35 +617,49 @@ final class retraceurDiscoveryDependencies extends TestCase {
 		return new WP_Theme( $stylesheet, DIR_TESTDATA . '/discovery-child-themes' );
 	}
 
-	public function test_parent_theme_dependency_is_read_from_the_manifest_of_the_theme(): void {
+	/**
+	 * Gets the routes of the `owner/child-theme` repository.
+	 *
+	 * @param array|string|null $manifest Optional. The manifest of the repository: an array, a raw
+	 *                                    file content, or null if it has none. Default a theme
+	 *                                    manifest declaring `owner/parent-theme`.
+	 */
+	private function get_child_theme_routes( $manifest = array( 'type' => 'theme', 'requires' => array( 'dependencies' => array( self::PARENT_DEPENDENCY ) ) ) ): array {
+		$content = is_array( $manifest ) ? wp_json_encode( $manifest ) : $manifest;
+
+		return array(
+			'/repos/owner/child-theme/contents/' => null === $content ? array( 404, array() ) : array( 200, array( 'content' => base64_encode( $content ) ) ),
+			'/repos/owner/child-theme/releases/' => array( 404, array() ),
+			'/repos/owner/child-theme'           => array( 200, array( 'name' => 'child-theme' ) ),
+		);
+	}
+
+	public function test_parent_theme_dependency_is_read_from_the_repository_of_the_theme(): void {
+		$this->mock_http( $this->get_child_theme_routes() );
+
 		$this->assertSame(
-			array(
-				'type'    => 'theme',
-				'repo'    => 'owner/parent-theme',
-				'version' => '^1.0.0',
-			),
+			self::PARENT_DEPENDENCY,
 			retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( 'child-theme' ) )
 		);
 	}
 
-	public function test_parent_theme_dependency_is_read_without_any_request(): void {
+	public function test_parent_theme_dependency_is_null_without_a_repository(): void {
 		$this->mock_http( array() );
 
-		retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( 'child-theme' ) );
-
+		$this->assertTrue( $this->get_child_theme( 'child-no-repository' )->exists() );
+		$this->assertNull( retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( 'child-no-repository' ) ) );
 		$this->assertSame( array(), $this->requested_urls );
 	}
 
-	public static function data_themes_without_a_parent_dependency(): array {
-		return array(
-			'no manifest'                   => array( 'child-no-manifest' ),
-			'a manifest which is not a theme' => array( 'child-plugin-manifest' ),
-			'an invalid manifest'           => array( 'child-invalid-manifest' ),
-		);
+	public function test_parent_theme_dependency_is_null_without_a_manifest(): void {
+		$this->mock_http( $this->get_child_theme_routes( null ) );
+
+		$this->assertNull( retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( 'child-theme' ) ) );
 	}
 
-	#[DataProvider( 'data_themes_without_a_parent_dependency' )]
-	public function test_parent_theme_dependency_is_null_when_the_theme_does_not_declare_one( string $stylesheet ): void {
-		$this->assertNull( retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( $stylesheet ) ) );
+	public function test_parent_theme_dependency_returns_the_repository_error(): void {
+		$this->mock_http( array() );
+
+		$this->assertTrue( is_wp_error( retraceur_discovery_get_parent_theme_dependency( $this->get_child_theme( 'child-theme' ) ) ) );
 	}
 }

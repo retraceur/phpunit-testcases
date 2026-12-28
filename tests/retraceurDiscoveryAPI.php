@@ -385,6 +385,50 @@ final class retraceurDiscoveryAPI extends TestCase {
 		$this->assertSame( '1.0.0', $result['release']['tag_name'] );
 	}
 
+	public static function data_repository_request_failures() {
+		return array(
+			'manifest, rate limit' => array( '/contents/retraceur/manifest.json', 403 ),
+			'manifest, server'     => array( '/contents/retraceur/manifest.json', 500 ),
+			'release, rate limit'  => array( '/releases/latest', 403 ),
+			'release, server'      => array( '/releases/latest', 500 ),
+		);
+	}
+
+	#[DataProvider( 'data_repository_request_failures' )]
+	public function test_api_repository_does_not_cache_a_failed_request( $url_part, $code ) {
+		// The failing route comes first and is not overridden by the ones below.
+		$this->mock_http_routes(
+			array( $url_part => array( $code, wp_json_encode( array( 'message' => 'Failure' ) ) ) )
+			+ array(
+				'/releases/latest'  => array( 404, wp_json_encode( array( 'message' => 'Not Found' ) ) ),
+				'/contents/'        => array( 404, wp_json_encode( array( 'message' => 'Not Found' ) ) ),
+				'/repos/owner/repo' => array( 200, wp_json_encode( array( 'full_name' => 'owner/repo' ) ) ),
+			)
+		);
+
+		$result = retraceur_discovery_api( 'retraceur-repository', array( 'repository' => 'owner/repo' ) );
+
+		$this->assertTrue( is_wp_error( $result ) );
+		$this->assertSame( $code, $result->get_error_data()['status'] );
+		$this->assertFalse( get_transient( 'retraceur_discovery_repo_' . md5( 'owner/repo' ) ) );
+	}
+
+	public function test_api_repository_caches_a_repository_without_manifest_nor_release() {
+		$this->mock_http_routes(
+			array(
+				'/releases/latest'  => array( 404, wp_json_encode( array( 'message' => 'Not Found' ) ) ),
+				'/contents/'        => array( 404, wp_json_encode( array( 'message' => 'Not Found' ) ) ),
+				'/repos/owner/repo' => array( 200, wp_json_encode( array( 'full_name' => 'owner/repo' ) ) ),
+			)
+		);
+
+		$result = retraceur_discovery_api( 'retraceur-repository', array( 'repository' => 'owner/repo' ) );
+
+		$this->assertSame( array(), $result['manifest'] );
+		$this->assertSame( array(), $result['release'] );
+		$this->assertSame( $result, get_transient( 'retraceur_discovery_repo_' . md5( 'owner/repo' ) ) );
+	}
+
 	public function test_api_changelog_requires_a_repository() {
 		$result = retraceur_discovery_api( 'retraceur-changelog' );
 

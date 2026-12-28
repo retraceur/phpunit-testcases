@@ -4,7 +4,7 @@
  *
  * Needs the fixtures:
  * - `data/discovery-child-themes`: child themes of the `parent-theme` theme, with or without a
- *   `retraceur/manifest.json` file declaring their parent theme.
+ *   `GitHub Theme URI` header. Their manifest is faked, as it is read from their repository.
  * - `data/discovery-parent-themes/parent-theme`: the parent theme, when it is installed.
  */
 
@@ -38,6 +38,15 @@ trait retraceurRecordsUpgraderFeedback {
 final class retraceurThemeUpgrader extends TestCase {
 
 	private const ZIP = 'content of the parent theme package';
+
+	/**
+	 * The `requires.dependencies` of the child theme manifest.
+	 */
+	private const PARENT_DEPENDENCY = array(
+		'type'    => 'theme',
+		'repo'    => 'owner/parent-theme',
+		'version' => '^1.0.0',
+	);
 
 	/**
 	 * URLs requested through the HTTP API.
@@ -141,7 +150,24 @@ final class retraceurThemeUpgrader extends TestCase {
 	}
 
 	/**
-	 * Fakes the `owner/parent-theme` repository.
+	 * Gets the routes of the `owner/child-theme` repository.
+	 *
+	 * @param array|string|null $manifest Optional. The manifest of the repository: an array, a raw
+	 *                                    file content, or null if it has none. Default a theme
+	 *                                    manifest declaring `owner/parent-theme`.
+	 */
+	private function get_child_theme_routes( $manifest = array( 'type' => 'theme', 'requires' => array( 'dependencies' => array( self::PARENT_DEPENDENCY ) ) ) ): array {
+		$content = is_array( $manifest ) ? wp_json_encode( $manifest ) : $manifest;
+
+		return array(
+			'/repos/owner/child-theme/contents/' => null === $content ? array( 404, array() ) : array( 200, array( 'content' => base64_encode( $content ) ) ),
+			'/repos/owner/child-theme/releases/' => array( 404, array() ),
+			'/repos/owner/child-theme'           => array( 200, array( 'name' => 'child-theme' ) ),
+		);
+	}
+
+	/**
+	 * Fakes the `owner/child-theme` and `owner/parent-theme` repositories.
 	 *
 	 * @param array $args {
 	 *     Optional. The repository.
@@ -166,7 +192,7 @@ final class retraceurThemeUpgrader extends TestCase {
 		);
 
 		$this->mock_http(
-			array(
+			$this->get_child_theme_routes() + array(
 				'/releases/download/'               => array( $args['download'], $args['zip'] ),
 				'/contents/retraceur/manifest.json' => array( 200, array( 'content' => base64_encode( wp_json_encode( array( 'type' => $args['type'] ) ) ) ) ),
 				'/releases/latest'                  => array(
@@ -298,6 +324,7 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertSame( array(), $skin->log );
 		$this->assertSame( array(), $upgrader->run_calls );
 		$this->assertSame( array(), $this->requested_urls );
+		$this->assertNull( $upgrader->parent_theme_error );
 	}
 
 	public function test_an_installed_parent_theme_is_not_installed_again(): void {
@@ -325,19 +352,27 @@ final class retraceurThemeUpgrader extends TestCase {
 	}
 
 	public static function data_children_without_a_declared_parent(): array {
+		$dependency = array( 'dependencies' => array( self::PARENT_DEPENDENCY ) );
+
 		return array(
-			'no manifest'                     => array( 'child-no-manifest' ),
-			'a manifest which is not a theme' => array( 'child-plugin-manifest' ),
-			'an invalid manifest'             => array( 'child-invalid-manifest' ),
+			'no manifest'                     => array( null ),
+			'a manifest which is not a theme' => array(
+				array(
+					'type'     => 'plugin',
+					'requires' => $dependency,
+				),
+			),
+			'an invalid manifest'             => array( '{ "type": "theme", ' ),
+			'a manifest without dependencies' => array( array( 'type' => 'theme' ) ),
 		);
 	}
 
 	#[DataProvider( 'data_children_without_a_declared_parent' )]
-	public function test_the_parent_theme_is_not_found_when_the_child_theme_does_not_declare_it( string $child_theme ): void {
-		$this->mock_parent_theme_repository();
+	public function test_the_parent_theme_is_not_found_when_the_child_theme_does_not_declare_it( $manifest ): void {
+		$this->mock_http( $this->get_child_theme_routes( $manifest ) );
 
 		$skin     = $this->get_skin_with_api();
-		$upgrader = $this->get_upgrader( $skin, $child_theme );
+		$upgrader = $this->get_upgrader( $skin );
 
 		$this->assertTrue( $upgrader->check_parent_theme_filter( true, array(), array() ) );
 		$this->assertSame(
@@ -347,8 +382,36 @@ final class retraceurThemeUpgrader extends TestCase {
 			),
 			$skin->log
 		);
+		$this->assertSame( 'retraceur_parent_theme_undeclared', $upgrader->parent_theme_error->get_error_code() );
 		$this->assertSame( array(), $upgrader->run_calls );
-		$this->assertSame( array(), $this->requested_urls, 'The parent theme must not be guessed from its name.' );
+		$this->assertStringNotContainsString( 'owner/parent-theme', implode( ' ', $this->requested_urls ), 'The parent theme must not be guessed from its name.' );
+		$this->assert_activation_is_hidden();
+	}
+
+	public function test_no_request_is_made_for_a_child_theme_without_a_repository(): void {
+		$this->mock_http( array() );
+
+		$upgrader = $this->get_upgrader( $this->get_skin_with_api(), 'child-no-repository' );
+
+		$upgrader->check_parent_theme_filter( true, array(), array() );
+
+		$this->assertSame( array(), $this->requested_urls );
+		$this->assertSame( 'retraceur_parent_theme_undeclared', $upgrader->parent_theme_error->get_error_code() );
+		$this->assert_activation_is_hidden();
+	}
+
+	public function test_the_error_of_the_child_theme_repository_is_reported(): void {
+		$this->mock_http( array() );
+
+		$skin     = $this->get_skin_with_api();
+		$upgrader = $this->get_upgrader( $skin );
+
+		$upgrader->check_parent_theme_filter( true, array(), array() );
+
+		$this->assertTrue( is_wp_error( $upgrader->parent_theme_error ) );
+		$this->assertNotSame( 'retraceur_parent_theme_undeclared', $upgrader->parent_theme_error->get_error_code() );
+		$this->assertSame( $upgrader->parent_theme_error->get_error_message(), $skin->log[2][0] );
+		$this->assertSame( array(), $upgrader->run_calls );
 		$this->assert_activation_is_hidden();
 	}
 
@@ -392,6 +455,7 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertSame( 'child-api', $skin->api );
 		$this->assertSame( $strings_before, $upgrader->strings['process_success'] );
 		$this->assert_activation_is_not_hidden();
+		$this->assertNull( $upgrader->parent_theme_error );
 	}
 
 	public function test_the_parent_theme_is_installed_with_a_skin_without_api(): void {
@@ -454,6 +518,7 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertSame( array(), $upgrader->run_calls );
 		$this->assertFalse( $this->was_package_downloaded() );
 		$this->assert_activation_is_hidden();
+		$this->assertSame( 'retraceur_discovery_version_mismatch', $upgrader->parent_theme_error->get_error_code() );
 	}
 
 	public function test_the_parent_theme_is_not_installed_when_its_repository_is_not_a_theme(): void {
@@ -468,10 +533,11 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertSame( array(), $upgrader->run_calls );
 		$this->assertFalse( $this->was_package_downloaded() );
 		$this->assert_activation_is_hidden();
+		$this->assertSame( 'retraceur_discovery_type_mismatch', $upgrader->parent_theme_error->get_error_code() );
 	}
 
 	public function test_the_parent_theme_is_not_installed_when_its_repository_cannot_be_reached(): void {
-		$this->mock_http( array() );
+		$this->mock_http( $this->get_child_theme_routes() );
 
 		$skin     = $this->get_skin_with_api();
 		$upgrader = $this->get_upgrader( $skin );
@@ -499,6 +565,7 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertSame( 'child-api', $skin->api );
 		$this->assertSame( $strings_before, $upgrader->strings['process_success'] );
 		$this->assert_activation_is_hidden();
+		$this->assertSame( 'retraceur_install_digest_mismatch', $upgrader->parent_theme_error->get_error_code() );
 	}
 
 	public function test_the_parent_theme_is_not_installed_when_its_package_cannot_be_downloaded(): void {
@@ -534,6 +601,7 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertCount( 1, $upgrader->run_calls );
 		$this->assertSame( 'child-result', $upgrader->result );
 		$this->assert_activation_is_hidden();
+		$this->assertTrue( is_wp_error( $upgrader->parent_theme_error ) );
 	}
 
 	public function test_activating_the_child_theme_is_hidden_when_the_package_is_not_the_parent_theme(): void {
@@ -548,5 +616,6 @@ final class retraceurThemeUpgrader extends TestCase {
 		$this->assertCount( 1, $upgrader->run_calls );
 		$this->assertSame( array( 'parent_theme_mismatch', 'parent-theme' ), end( $skin->log ) );
 		$this->assert_activation_is_hidden();
+		$this->assertSame( 'retraceur_parent_theme_mismatch', $upgrader->parent_theme_error->get_error_code() );
 	}
 }
